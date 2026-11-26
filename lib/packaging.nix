@@ -45,6 +45,7 @@
     owner,
     repo,
     version,
+    registry,
     hash,
   }:
     pkgs.runCommand "opentofu-fetch-provider-spec-${owner}-${repo}" {
@@ -56,13 +57,13 @@
       set -e
       mkdir -p "$out"
 
-      url="https://registry.opentofu.org/v1/providers/${owner}/${repo}/versions"
+      url="https://${registry}/v1/providers/${owner}/${repo}/versions"
       platforms=$(curl -fsS "$url" | jq -c ".versions[] | select(.version == \"${version}\") | .platforms[]")
       echo "$platforms" | while read -r p; do
         os=$(echo "$p" | jq -r .os)
         arch=$(echo "$p" | jq -r .arch)
         echo "Downloading $os/$arch spec"
-        curl -fsS "https://registry.opentofu.org/v1/providers/${owner}/${repo}/${version}/download/$os/$arch" | jq -c "{download_url,shasum}" > "$out/''${os}_''${arch}.json"
+        curl -fsS "https://${registry}/v1/providers/${owner}/${repo}/${version}/download/$os/$arch" | jq -c "{download_url,shasum}" > "$out/''${os}_''${arch}.json"
       done
     '';
 
@@ -72,10 +73,10 @@
     version,
     os ? pkgs.go.GOOS,
     arch ? pkgs.go.GOARCH,
-    registry ? null,
+    registry ? "registry.opentofu.org",
     hash,
   }: let
-    specs = fetchProviderSpec {inherit owner repo version hash;};
+    specs = fetchProviderSpec {inherit owner repo version registry hash;};
     spec = builtins.fromJSON (builtins.readFile "${specs}/${os}_${arch}.json");
   in
     mkTerraformProvider {
